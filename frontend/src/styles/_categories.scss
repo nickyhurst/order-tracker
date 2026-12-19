@@ -1,0 +1,19 @@
+.inline-form {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex: 1;
+}
+.inline-form input {
+  max-width: 400px;
+}
+.category-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+}
+.category-row strong {
+  min-width: 100px;
+}

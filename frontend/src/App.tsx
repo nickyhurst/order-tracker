@@ -93,9 +93,11 @@ export default function App() {
       setOrders([]);
       setCategories([]);
     }
-  }, [session?.user?.username, refresh]);
+  }, [session?.user?.username, session?.environment, refresh]);
   const saved = (o: Order) =>
     setOrders((old) => [o, ...old.filter((x) => x.id !== o.id)]);
+  const trackingChanged = (order: Order) =>
+    setOrders((old) => old.map((o) => (o.id === order.id ? order : o)));
   const removed = (id: number) =>
     setOrders((old) => old.filter((o) => o.id !== id));
   const categoryChanged = (c: Category[]) => {
@@ -133,14 +135,23 @@ export default function App() {
         </div>
       </main>
     );
+  const banner = session.environment === "test" && (
+    <div className="test-banner" role="status">
+      <strong>TEST MODE</strong> · Test database ·{" "}
+      {session.trackingEnabled ? "Simulated tracking" : "Tracking off"}
+    </div>
+  );
   if (!session.user)
     return (
-      <Login
-        onLogin={(s) => {
-          setError("");
-          setSession(s);
-        }}
-      />
+      <>
+        {banner}
+        <Login
+          onLogin={(s) => {
+            setError("");
+            setSession(s);
+          }}
+        />
+      </>
     );
   const props = {
     orders,
@@ -151,6 +162,7 @@ export default function App() {
   };
   return (
     <HashRouter>
+      {banner}
       <div className="app">
         <aside className="sidebar">
           <Link className="brand" to="/">
@@ -220,7 +232,9 @@ export default function App() {
                 path="/"
                 element={
                   <Orders
+                    onTrackingChanged={trackingChanged}
                     key="active"
+                    trackingEnabled={session.trackingEnabled}
                     orders={orders}
                     categories={categories}
                     archive={false}
@@ -232,6 +246,7 @@ export default function App() {
                 path="/archive"
                 element={
                   <Orders
+                    onTrackingChanged={trackingChanged}
                     key="archive"
                     orders={orders}
                     categories={categories}

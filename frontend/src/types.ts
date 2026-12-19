@@ -21,11 +21,28 @@ export interface Item {
   unit_price: string | null;
 }
 export interface Shipment {
+  manual_only?: boolean;
+  tracking?: {
+    activity?: { message: string; location: string; at: string } | null;
+    enabled: boolean;
+    status: string;
+    updated_utc: string | null;
+    eta: string | null;
+    delivered_on: string | null;
+  } | null;
   id?: number;
   carrier: string;
   tracking_number: string;
   tracking_url: string;
   delivery_date: string | null;
+}
+export interface TrackingUsage {
+  mode: "test" | "production";
+  enabled: boolean;
+  registrations: number;
+  spent: number;
+  rate: number;
+  limit: number;
 }
 export interface OrderDraft {
   purchase_type_id: number;
@@ -49,6 +66,8 @@ export interface Order extends OrderDraft {
   updated_at: string;
 }
 export interface Session {
+  environment: "test" | "production";
+  trackingEnabled: boolean;
   user: { username: string } | null;
   csrf: string;
   currency: string;

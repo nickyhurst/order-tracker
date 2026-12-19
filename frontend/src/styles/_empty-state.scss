@@ -1,0 +1,25 @@
+.empty {
+  padding: 55px 20px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.empty h3,
+.empty h1 {
+  color: var(--text);
+}
+.empty-icon {
+  background: var(--soft);
+  color: var(--accent);
+  width: 55px;
+  height: 55px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+}
+.empty-icon svg {
+  width: 28px;
+  height: 28px;
+}

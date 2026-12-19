@@ -1,72 +1,165 @@
 <?php
 declare(strict_types=1);
-const STATUSES = ['Ordered','Processing','Partially Shipped','Shipped','Out for Delivery','Delivered','Cancelled','Returned'];
-function fetchOrders(?int $id = null): array {
+
+function fetchOrders(?int $id = null): array
+{
     $pdo = db();
-    $s = $pdo->prepare('SELECT o.*, p.name AS category FROM orders o JOIN purchase_types p ON p.id=o.purchase_type_id' . ($id ? ' WHERE o.id=?' : '') . ' ORDER BY o.order_date DESC, o.id DESC');
-    $s->execute($id ? [$id] : []);
-    $orders = $s->fetchAll();
-    if ($id && !$orders) fail(404,'Order not found.');
-    if (!$orders) return [];
-    $map = [];
-    foreach ($orders as $i => &$o) {
-        $o['id'] = (int)$o['id']; $o['purchase_type_id'] = (int)$o['purchase_type_id']; $o['archived'] = (bool)$o['archived'];
-        $o['items'] = []; $o['shipments'] = []; $map[$o['id']] = $i;
+    $params = $id === null ? [] : [$id];
+    $query = $pdo->prepare(
+        'SELECT o.*, p.name AS category FROM orders o JOIN purchase_types p ON p.id = o.purchase_type_id'
+        . ($id === null ? '' : ' WHERE o.id = ?')
+        . ' ORDER BY o.order_date DESC, o.id DESC'
+    );
+    $query->execute($params);
+    $orders = $query->fetchAll();
+    if (!$orders) {
+        if ($id !== null) {
+            fail(404, 'Order not found.');
+        }
+        return [];
     }
-    unset($o);
-    foreach (['order_items'=>'items','shipments'=>'shipments'] as $table=>$key) {
-        $stmt = $pdo->prepare("SELECT * FROM $table" . ($id ? ' WHERE order_id=?' : '') . ' ORDER BY id ASC');
-        $stmt->execute($id ? [$id] : []);
-        foreach ($stmt as $row) {
-            if (!isset($map[$row['order_id']])) continue;
-            $row['id']=(int)$row['id'];
-            if (isset($row['quantity'])) $row['quantity']=(int)$row['quantity'];
-            $index = $map[$row['order_id']];
+
+    // Index the orders once so each child table needs only one query.
+    $positions = [];
+    foreach ($orders as $index => &$order) {
+        $order['id'] = (int) $order['id'];
+        $order['purchase_type_id'] = (int) $order['purchase_type_id'];
+        $order['archived'] = (bool) $order['archived'];
+        $order['items'] = [];
+        $order['shipments'] = [];
+        $positions[$order['id']] = $index;
+    }
+    unset($order);
+
+    foreach (['order_items' => 'items', 'shipments' => 'shipments'] as $table => $key) {
+        $rows = $pdo->prepare(
+            "SELECT * FROM $table" . ($id === null ? '' : ' WHERE order_id = ?') . ' ORDER BY id ASC'
+        );
+        $rows->execute($params);
+        foreach ($rows as $row) {
+            if (!isset($positions[$row['order_id']])) {
+                continue;
+            }
+            $index = $positions[$row['order_id']];
             unset($row['order_id']);
+            $row['id'] = (int) $row['id'];
+            if (isset($row['quantity'])) {
+                $row['quantity'] = (int) $row['quantity'];
+            }
             $orders[$index][$key][] = $row;
         }
     }
+    if (trackingEnabled()) {
+        attachTracking($orders, $id);
+    }
     return $orders;
 }
-function saveOrder(array $d, ?int $id): array {
-    $type = intField($d['purchase_type_id'] ?? null,'purchase type');
-    $status = strField($d,'status',40,true);
-    if (!in_array($status,STATUSES,true)) fail(422,'Invalid status.');
-    $values = [$type,strField($d,'retailer',160,true),strField($d,'order_number',160),urlField($d,'order_url'),dateField($d,'order_date',true),$status,dateField($d,'estimated_delivery'),dateField($d,'actual_delivery'),moneyField($d,'total'),strField($d,'notes',12000)];
-    $items = $d['items'] ?? null; $shipments = $d['shipments'] ?? [];
-    if (!is_array($items) || !array_is_list($items) || count($items)<1 || count($items)>200) fail(422,'Provide 1–200 items.');
-    if (!is_array($shipments) || !array_is_list($shipments) || count($shipments)>100) fail(422,'Maximum 100 shipments.');
-    $itemRows = []; $shipmentRows = [];
-    foreach ($items as $i) {
-        if (!is_array($i)) fail(422,'Invalid item.');
-        $itemRows[] = [strField($i,'name',255,true),intField($i['quantity'] ?? null,'quantity',100000),moneyField($i,'unit_price')];
-    }
-    foreach ($shipments as $s) {
-        if (!is_array($s)) fail(422,'Invalid shipment.');
-        $shipmentRows[] = [strField($s,'carrier',100),strField($s,'tracking_number',255,true),urlField($s,'tracking_url'),dateField($s,'delivery_date')];
-    }
-    $pdo = db(); $pdo->beginTransaction();
+
+function persistOrder(array $order, ?int $id): int
+{
+    $pdo = db();
+    $pdo->beginTransaction();
     try {
-        $existing = null;
-        if ($id) {
-            $s = $pdo->prepare('SELECT purchase_type_id FROM orders WHERE id=? FOR UPDATE'); $s->execute([$id]); $existing=$s->fetch();
-            if (!$existing) fail(404,'Order not found.');
-        }
-        $s=$pdo->prepare('SELECT is_active FROM purchase_types WHERE id=? FOR UPDATE'); $s->execute([$type]); $cat=$s->fetch();
-        if (!$cat || (!$cat['is_active'] && (int)($existing['purchase_type_id'] ?? 0) !== $type)) fail(422,'Select an active purchase category.');
-        if ($id) {
-            $s=$pdo->prepare('UPDATE orders SET purchase_type_id=?,retailer=?,order_number=?,order_url=?,order_date=?,status=?,estimated_delivery=?,actual_delivery=?,total=?,notes=? WHERE id=?');
-            $s->execute([...$values,$id]);
-            foreach (['order_items','shipments'] as $t) { $s=$pdo->prepare("DELETE FROM $t WHERE order_id=?"); $s->execute([$id]); }
+        $fields = $order['fields'];
+        checkOrderCategory($pdo, $id, $fields['purchase_type_id']);
+        if ($id === null) {
+            $id = insertOrder($pdo, $fields);
         } else {
-            $s=$pdo->prepare('INSERT INTO orders(purchase_type_id,retailer,order_number,order_url,order_date,status,estimated_delivery,actual_delivery,total,notes) VALUES(?,?,?,?,?,?,?,?,?,?)');
-            $s->execute($values); $id=(int)$pdo->lastInsertId();
+            updateOrder($pdo, $id, $fields);
         }
-        $s=$pdo->prepare('INSERT INTO order_items(order_id,name,quantity,unit_price) VALUES(?,?,?,?)');
-        foreach ($itemRows as $row) $s->execute([$id,...$row]);
-        $s=$pdo->prepare('INSERT INTO shipments(order_id,carrier,tracking_number,tracking_url,delivery_date) VALUES(?,?,?,?,?)');
-        foreach ($shipmentRows as $row) $s->execute([$id,...$row]);
+        insertOrderDetails($pdo, $id, $order['items'], $order['shipments']);
         $pdo->commit();
-    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
-    return fetchOrders($id)[0];
+        return $id;
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $error;
+    }
+}
+
+function checkOrderCategory(PDO $pdo, ?int $id, int $categoryId): void
+{
+    $previousCategory = null;
+    if ($id !== null) {
+        $query = $pdo->prepare('SELECT purchase_type_id FROM orders WHERE id = ? FOR UPDATE');
+        $query->execute([$id]);
+        $existing = $query->fetch();
+        if (!$existing) {
+            fail(404, 'Order not found.');
+        }
+        $previousCategory = (int) $existing['purchase_type_id'];
+    }
+
+    // An existing order may retain its inactive category, but cannot switch to one.
+    $query = $pdo->prepare('SELECT is_active FROM purchase_types WHERE id = ? FOR UPDATE');
+    $query->execute([$categoryId]);
+    $category = $query->fetch();
+    if (!$category || (!$category['is_active'] && $previousCategory !== $categoryId)) {
+        fail(422, 'Select an active purchase category.');
+    }
+}
+
+function insertOrder(PDO $pdo, array $fields): int
+{
+    $statement = $pdo->prepare(
+        'INSERT INTO orders (
+            purchase_type_id, retailer, order_number, order_url, order_date,
+            status, estimated_delivery, actual_delivery, total, notes
+        ) VALUES (
+            :purchase_type_id, :retailer, :order_number, :order_url, :order_date,
+            :status, :estimated_delivery, :actual_delivery, :total, :notes
+        )'
+    );
+    $statement->execute($fields);
+    return (int) $pdo->lastInsertId();
+}
+
+function updateOrder(PDO $pdo, int $id, array $fields): void
+{
+    $statement = $pdo->prepare(
+        'UPDATE orders SET purchase_type_id = :purchase_type_id, retailer = :retailer,
+            order_number = :order_number, order_url = :order_url, order_date = :order_date,
+            status = :status, estimated_delivery = :estimated_delivery,
+            actual_delivery = :actual_delivery, total = :total, notes = :notes
+         WHERE id = :id'
+    );
+    $statement->execute(['id' => $id] + $fields);
+
+    // The editor submits the complete item and shipment lists on every save.
+    foreach (['order_items', 'shipments'] as $table) {
+        $pdo->prepare("DELETE FROM $table WHERE order_id = ?")->execute([$id]);
+    }
+}
+
+function insertOrderDetails(PDO $pdo, int $id, array $items, array $shipments): void
+{
+    $statement = $pdo->prepare(
+        'INSERT INTO order_items (order_id, name, quantity, unit_price)
+         VALUES (:order_id, :name, :quantity, :unit_price)'
+    );
+    foreach ($items as $item) {
+        $statement->execute(['order_id' => $id] + $item);
+    }
+
+    $statement = $pdo->prepare(
+        'INSERT INTO shipments (order_id, carrier, tracking_number, tracking_url, delivery_date)
+         VALUES (:order_id, :carrier, :tracking_number, :tracking_url, :delivery_date)'
+    );
+    foreach ($shipments as $shipment) {
+        $statement->execute(['order_id' => $id] + $shipment);
+    }
+}
+
+function setOrderArchived(int $id, bool $archived): void
+{
+    $statement = db()->prepare('UPDATE orders SET archived = ? WHERE id = ?');
+    $statement->execute([(int) $archived, $id]);
+}
+
+function removeOrder(int $id): bool
+{
+    $statement = db()->prepare('DELETE FROM orders WHERE id = ?');
+    $statement->execute([$id]);
+    return $statement->rowCount() > 0;
 }

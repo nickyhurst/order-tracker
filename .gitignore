@@ -1,6 +1,27 @@
-frontend/node_modules/
+# Dependencies
+node_modules/
+
+# Compiled frontend
 frontend/dist/
-api/config/config.local.php
-.env
-*.log
+
+# Generated deployment files
 deploy/
+
+# Private configuration
+config.local.php
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Python temporary files
+__pycache__/
+*.pyc
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

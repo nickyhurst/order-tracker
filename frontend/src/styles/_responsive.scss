@@ -1,0 +1,239 @@
+// Compact desktop layout
+@media (max-width: 1050px) {
+  .app {
+    grid-template-columns: 198px minmax(0, 1fr);
+  }
+  .main {
+    padding: 28px 20px;
+  }
+  .sidebar {
+    padding-inline: 10px;
+  }
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+// Keep iPhone form controls readable on focus, including in landscape.
+@media (max-width: 700px), (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  // Keep wide rows from expanding WebKit's page while the table scrolls.
+  .table-scroll {
+    contain: inline-size paint;
+    overscroll-behavior-x: contain;
+  }
+}
+
+// Keep this breakpoint in sync with the card view in pages/Orders.tsx.
+@media (max-width: 700px), (max-width: 950px) and (pointer: coarse) {
+  .login,
+  .login-card,
+  .login-card form,
+  .form-panel,
+  .field,
+  .shipment,
+  .fields,
+  .item-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .login-card {
+    padding: 24px;
+  }
+
+  // Navigation and page header
+  .app {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .sidebar {
+    height: auto;
+    position: static;
+    gap: 15px;
+    padding: 15px;
+  }
+  .sidebar nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .sidebar nav a {
+    padding: 8px 4px;
+    gap: 5px;
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+  .sidebar-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .user {
+    border: 0;
+    padding: 0;
+    max-width: 100%;
+  }
+  .sidebar .brand small {
+    display: none;
+  }
+  .nav-count {
+    display: none;
+  }
+  .main {
+    padding: 22px 14px;
+  }
+  .page-head {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  // Order statistics
+  .stat {
+    padding: 12px;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+  .stat-label {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .stat strong {
+    font-size: 24px;
+  }
+
+  // Touch targets
+  .app .button, .text-button, .icon-button, .nav-button, nav a, .back, .external {
+    min-height: 44px;
+  }
+  .icon-button {
+    min-width: 44px;
+  }
+
+  // Filters and sorting
+  .toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    padding: 0 12px 10px;
+  }
+  .search {
+    grid-column: span 2;
+    min-width: 0;
+  }
+  .toolbar > select {
+    width: 100%;
+  }
+  .toolbar > select:last-child {
+    grid-column: span 2;
+  }
+  @media (max-width: 374px) {
+    .toolbar > select,
+    .toolbar > select:last-child {
+      grid-column: 1 / -1;
+    }
+  }
+  .mobile-sort {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 0 12px 14px;
+  }
+  .mobile-sort select {
+    flex: 1 1 11rem;
+  }
+  .mobile-sort button {
+    flex: 1;
+  }
+
+  // Order cards
+  .order-cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 13px 13px;
+  }
+  .order-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+    header, .order-summary, .order-tracking {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px 12px;
+      flex-wrap: wrap;
+    }
+    h3 {
+      font-size: 17px;
+    }
+    .order-summary, p, .order-tracking, .button {
+      margin-top: 10px;
+    }
+    .order-summary span {
+      flex: 1 1 8rem;
+    }
+    .order-tracking {
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      font-size: 13px;
+      align-items: center;
+    }
+    .external {
+      font-weight: 650;
+    }
+    .button {
+      width: 100%;
+    }
+  }
+
+  // Panels and forms
+  .panel-head {
+    padding: 14px;
+  }
+  .panel-head,
+  .section-head {
+    flex-wrap: wrap;
+  }
+  .form-panel {
+    padding: 15px;
+  }
+  .item-line, .shipment {
+    padding: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+  }
+  .item-line {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    .field:first-child, .button {
+      grid-column: 1 / -1;
+    }
+  }
+  .section-head > .button {
+    width: 100%;
+  }
+  .form-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    .spacer {
+      display: none;
+    }
+  }
+
+  // Categories
+  .category-row {
+    flex-wrap: wrap;
+  }
+  .inline-form {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+}

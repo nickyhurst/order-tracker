@@ -1,5 +1,12 @@
-import type { Category, Order, OrderDraft, Session } from "../types";
+import type {
+  Category,
+  Order,
+  OrderDraft,
+  Session,
+  TrackingUsage,
+} from "../types";
 let csrf = "";
+let environment: Session["environment"] | undefined;
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -22,6 +29,9 @@ async function request<T>(
     cache: "no-store",
     headers: {
       Accept: "application/json",
+      ...(environment && route !== "session"
+        ? { "X-Order-Environment": environment }
+        : {}),
       ...(method === "GET"
         ? {}
         : { "X-CSRF-Token": csrf, "Content-Type": "application/json" }),
@@ -41,6 +51,7 @@ async function request<T>(
 async function sessionRequest(route: string, method = "GET", data?: unknown) {
   const s = await request<Session>(route, method, data);
   csrf = s.csrf;
+  environment = s.environment;
   return s;
 }
 export const api = {
@@ -49,6 +60,20 @@ export const api = {
     sessionRequest("login", "POST", { username, password }),
   logout: () => sessionRequest("logout", "POST"),
   orders: () => request<Order[]>("orders"),
+  trackingUsage: () => request<TrackingUsage>("tracking"),
+  loadActivity: (shipment_id: number) =>
+    request<Order>("tracking/activity", "POST", { shipment_id }),
+  track: (shipment_id: number, enabled: boolean, rate: number, retry = false) =>
+    request<{ order: Order; usage: TrackingUsage; notice?: string | null }>(
+      "tracking",
+      "POST",
+      {
+        shipment_id,
+        ...(retry ? { retry: true } : {}),
+        enabled,
+        rate,
+      },
+    ),
   categories: () => request<Category[]>("categories"),
   saveOrder: (draft: OrderDraft, id?: number) =>
     request<Order>(id ? "orders/" + id : "orders", id ? "PUT" : "POST", draft),

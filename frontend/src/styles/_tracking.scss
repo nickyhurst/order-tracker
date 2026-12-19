@@ -1,0 +1,72 @@
+.shipment-activity {
+  width: 100%;
+  margin: 6px 0;
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  strong {
+    display: block;
+    color: var(--accent);
+    text-transform: capitalize;
+  }
+  small {
+    color: var(--muted);
+  }
+}
+.table-shipment .shipment-activity {
+  width: 210px;
+}
+.order-tracking .shipment-activity .text-button {
+  min-height: 44px;
+}
+.tracking-budget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+  padding: 12px 16px;
+  font-variant-numeric: tabular-nums;
+
+  > div:last-child {
+    flex: 1 1 18rem;
+    min-width: 0;
+  }
+  .budget-amounts {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  progress {
+    display: block;
+    width: 100%;
+    height: 8px;
+    margin-top: 5px;
+    accent-color: var(--accent);
+  }
+}
+.table-shipment + .table-shipment {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.table-shipment .tracking-toggle {
+  margin-top: 5px;
+  min-height: 32px;
+  padding: 5px 10px;
+}
+.tracking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  width: 100%;
+}
+.tracking-notice {
+  display: block;
+  max-width: 22ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

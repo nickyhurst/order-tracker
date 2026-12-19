@@ -1,6 +1,6 @@
 # Order Tracker
 
-A single-user, self-hosted purchase and shipment manager. React 19, TypeScript, Vite, SCSS, PHP 8.1+ (8.3+ recommended), PDO and MySQL 8. All data lives in your MySQL database. No external tracking service or paid API is required. Statuses are manually maintained.
+A single-user, self-hosted purchase and shipment manager. React 19, TypeScript, Vite, SCSS, PHP 8.1+ (8.3+ recommended), PDO and MySQL 8. Orders live in MySQL. Manual tracking works without any external service. Optional EasyPost tracking sends the carrier and tracking number for explicitly registered shipments.
 
 ## Features
 
@@ -47,7 +47,7 @@ On shared hosting, create your database and user through the hosting panel and i
 Copy the example configuration:
 
 ```bash
-cp api/config/config.example.php api/config/config.local.php
+cp -n api/config/config.example.php api/config/config.local.php
 ```
 
 Set the DSN, MySQL username/password, currency (ISO 4217 code), and **secure_cookies=false for local HTTP only**. Keep config.local.php private and untracked.
@@ -105,13 +105,15 @@ deploy/
     index.html
     assets/
     api/index.php    <-- tiny PHP entry point
-  private/
+  order-tracker-private/
     api/             <-- all backend code and configuration
 ```
 
-Never expose the private directory, the project source, SQL files, or credentials through your public web root. The supplied wrapper uses a relative include to find its sibling private directory. If using a hosting panel with public_html, place the contents of deploy/public in public_html, and private/api in a sibling private folder outside public_html, or change the wrapper's require path to the absolute private API directory. The hash router supports installation at a subdirectory without rewrite rules; if deploying under a subdirectory, adjust the wrapper include path accordingly.
+Keep the project source, SQL files, and credentials outside every public web root. The wrapper in `deploy/public/api/index.php` expects `order-tracker-private/` beside the site's document root. For example, if the document root is `public_html/`, upload the contents of `deploy/public/` there and place `deploy/order-tracker-private/` alongside `public_html/`. For a nested installation, verify the wrapper's relative path before uploading.
 
-Copy deploy/private/api/config/config.example.php to config.local.php in that same directory. Set real database credentials, desired currency and **secure_cookies=true**. Set file permissions so PHP can read the config but unrelated users cannot; enable HTTPS and configure redirects from HTTP to HTTPS. Configure PHP session storage and turn off display_errors. On production initialize or reset the user with the same step-2 CLI command, substituting the path to deploy/private/api/bin/account.php. If you already initialized the same database during development, you can skip account creation.
+When upgrading from the old layout, packaging leaves `deploy/private/` untouched. Upload only the two directories shown above. Exclude every `config.local.php` from routine uploads and disable deletion of destination-only files. Preserve the server's existing `order-tracker-private/api/config/config.local.php`. Packaging leaves any existing private configuration in place. If you keep a local copy in the deployment folder, the folder contains secrets. Never share the whole folder or its archive.
+
+For a new installation, create `order-tracker-private/api/config/config.local.php` on the server from the adjacent `config.example.php` template. Set real database credentials, desired currency and **secure_cookies=true**. Set file permissions so PHP can read the config but unrelated users cannot; enable HTTPS and configure redirects from HTTP to HTTPS. Configure PHP session storage and turn off display_errors. On production initialize or reset the user with the same step-2 CLI command, substituting the path to deploy/order-tracker-private/api/bin/account.php. If you already initialized the same database during development, you can skip account creation.
 
 Apache: set the VirtualHost DocumentRoot to the public directory, enable PHP handling and allow access only to that directory. Nginx: set the site root to public, use index index.html, and route PHP scripts to your configured PHP-FPM socket. No SPA rewrite is required. Do not allow arbitrary PHP upload/execution.
 
@@ -121,7 +123,39 @@ Check that opening /api/index.php?route=session on the deployment returns JSON, 
 
 Vite uses relative ./api/index.php by default. A same-origin endpoint can be configured in frontend/.env.local using VITE_API_URL before rebuilding. The API intentionally does not permit cross-origin requests. Do not place secrets in VITE_ variables.
 
+### Switching databases on one installation
+
+Edit only the private server `config.local.php`. The server setting `'environment' => 'production'` selects `dsn` and `easypost`. Changing that one value to `'test'` selects `test_dsn` and `easypost_test`. The databases share the configured MySQL username and password. Only the test database name may end in `_test`, and that suffix is required for test mode. Legacy configurations without an environment default to production. An invalid mode or missing test DSN stops the request.
+
+This setting applies to the whole site and CLI, including account resets. Save edits, sign out, change the setting, then reload and sign in. Expect an amber TEST MODE banner even on the login screen in test mode. Each environment uses its own session. Previously opened tabs should be reloaded. Only the selected database and webhook profile are active. Avoid switching away while expecting live tracking events.
+
+Install the updated frontend and backend before switching. Packaging preserves existing private settings. If upgrading a server config manually, add the environment and test_dsn entries plus both EasyPost blocks from the template, retaining the original production connection settings. Keep real keys out of Git. Use a different webhook secret for each mode. Leave production tracking disabled until the production tracking table is installed.
+
+### Optional automatic tracking with EasyPost
+
+For [carriers requiring separate credentials](https://support.easypost.com/hc/en-us/articles/360044353091-Understanding-Trackers), unlinked packages default to manual tracking. The check uses the saved carrier name and a local list in `api/models/tracking.php`. It makes no provider requests. Existing linked trackers remain usable. If you connect a carrier account in EasyPost, add its normalized group name to the relevant private profile, for example `'connected_carriers' => ['fedex'],` inside `easypost`. This restores Start or Retry for that carrier. Prior reservations remain in the budget.
+
+**Upgrading an existing tracking table:** Before uploading the new PHP files, import `database/add-tracking-activity.sql` once in each database with an existing package_trackers table. Fresh installations already include latest_activity in tracking.sql. For a previously registered package, use **Load activity** in Order History to retrieve its existing EasyPost tracker. New registrations and webhooks save the latest available scan automatically. Times display in the browser's local time zone. Normal dashboard loads read only the database.
+
+Manual operation remains the default. The dashboard reads MySQL only. Only confirmed **Start tracking** or **Retry tracking** actions make outbound API calls. EasyPost receives the carrier and tracking number. It pushes subsequent scans to the signed webhook. Reload the dashboard to see changes.
+
+1. Back up MySQL. Import [database/tracking.sql](database/tracking.sql) once as the schema administrator into the existing database. Do not reimport schema.sql or seed.sql. The optional table is required even on a fresh install if enabling tracking.
+2. Verify PHP cURL, outgoing HTTPS, and accurate server time. Build and package both frontend and backend. Preserve the server's private configuration. Deploy the new PHP files before the frontend.
+3. Start with a separate test database and EasyPost test credentials. Configure a webhook for the same account and mode at `https://orders.adalewyr.com/api/index.php?route=easypost`. Set a unique random webhook secret. Preserve query strings and the X-Path, X-Timestamp and X-Hmac-Signature-V2 headers. The endpoint accepts signed POST events without a browser session. See [signature verification](https://support.easypost.com/hc/en-us/articles/39826034964237-Webhook-HMAC-Validation).
+4. In test mode, set api_key and webhook_secret in easypost_test only. Use an EZTK key, set enabled to true, and leave the simulated rate at 3 cents. In production, the separate easypost block requires an EZAK key and a confirmed maximum standalone tracker price rounded up to whole USD cents, at least 3. Keep limit_cents at 300 or lower. Check [billing and wallet funding](https://support.easypost.com/hc/en-us/articles/360042414212-Billing-Payments) before enabling production tracking.
+5. Use [EasyPost test tracking codes](https://docs.easypost.com/docs/trackers) first. Save an open order with carrier and tracking number, reopen it, and choose **Start tracking** in Shipments. Confirm the reservation and verify webhook delivery in EasyPost. Never mix test and production data. Repeat setup with matching production credentials and webhook only when ready.
+
+The monthly limit covers estimated registrations from this database in UTC calendar months. At three cents per package it allows 100 attempts. It cannot control account funding, taxes, rate changes or other clients. Failed or uncertain requests keep their reservation and are never retried automatically. For an unconfirmed open shipment, choose **Retry tracking** in history or the editor. Confirmation authorizes a lookup and, only if no tracker is found, a potentially billable registration. A matching tracker is linked without a new registration. Ambiguous results and lookup errors stop the retry. The original reservation must cover the current rate and belong to this UTC month. For older reservations or a stuck pending request, reconcile with EasyPost before making any database correction. The PHP error log records sanitized failure summaries. Do not clear the ledger to retry. An administrator can link a verified tracker ID to the matching reservation and request redelivery of the event.
+
+Registration is keyed by carrier and tracking number, ignoring case and tracking-number whitespace. Editing an order preserves matching subscriptions. Changing either field may require a new registration. Deleting an order preserves the reservation and blocks reuse, including recycled codes, until administrative review. Pausing switches the display to manual values while the provider may continue sending scans. Set enabled to false to disable the whole integration and return to manual display. Disable the provider webhook too if retiring the integration.
+
+Carrier updates are stored separately. The dashboard, filters and CSV use derived order statuses. All listed packages must be delivered before automatic completion. Manual Delivered, Returned and Cancelled take precedence. Pause all automatic tracking on an order to use its other manual statuses. Carrier exceptions remain visible on the shipment. No historical events are imported automatically.
+
+Run `php tests/tracking.php` with cURL and PDO SQLite for offline checks. Use a disposable MySQL instance to verify locking and migration behavior before live use.
+
 ## 5. Maintenance and backup
+
+- Keep a secure backup of the working configuration outside the repository. When rotating database credentials, update the server private config and any retained private copies. Verify sign-in and order loading. Restore from the secure backup if needed, using valid database credentials.
 
 - Back up MySQL regularly and test restoration using a separate database. The CSV is convenient for review but is not a complete database backup.
 - Keep PHP, MySQL, Node and npm dependencies patched.
@@ -131,7 +165,7 @@ Vite uses relative ./api/index.php by default. A same-origin endpoint can be con
 - Archived orders can be restored. Permanent deletion cascades to their item and shipment rows.
 - Shipments track package numbers and delivered dates, not which individual item was packed into each shipment.
 - For concurrent tabs the most recent successful edit wins; this is intentionally a small personal app, not a collaborative inventory system.
-- Carrier URL templates are provided for UPS, USPS, FedEx, and DHL; other carriers can use a manual URL. Tracking numbers are encoded into URLs. No live status synchronization.
+- Carrier URL templates are provided for UPS, USPS, FedEx, and DHL; other carriers can use a manual URL. Tracking numbers are encoded into URLs. Carrier links work independently of optional EasyPost updates.
 - App's currency is configured server-side; price fields do not include automatic currency conversion or tax calculations.
 - Secure cookies, database privileges, private files, server access, and HTTPS depend on correct deployment. Review before exposing publicly.
 
@@ -191,23 +225,48 @@ Creation-time verification: TypeScript type check and Vite production bundle suc
 frontend/
   src/
     api/          API client and CSRF/session handling
-    components/   reusable form, status, icon and link components
+    components/   order history, editor, tracking and shared controls
+    hooks/        tracking actions, usage and request state
     pages/        dashboard, editor, login, categories
-    styles/       SCSS tokens, base, layout, components
-    utils/        date, currency, carrier URLs, CSV
+    styles/       SCSS tokens, feature styles and responsive layouts
+    utils/        filtering, sorting, tracking status, formatting, links and CSV
     types.ts      shared frontend types
     App.tsx       routes and application state
   dist/           prebuilt deployable assets
 api/
   bin/           private account setup/reset
   config/        PDO connection and private configuration example
-  controllers/   category and order operations
-  middleware/    HTTP validation, sessions and CSRF
-  models/        order persistence and transactional writes
-  public/        API entry point/router
+  controllers/   orders, categories, tracking actions and EasyPost webhooks
+  middleware/    routing, HTTP responses, field validation, sessions and CSRF
+  models/        database operations, tracking reservations and EasyPost requests
+  public/        API initialization and error handling
 database/        schema and seed
 scripts/         production packaging
-tests/           browser and real-API smoke tests
+tests/           offline tracking checks, browser and real-API smoke tests
 ```
+
+### Reading the PHP code
+
+Start at `api/public/index.php`. It loads the PHP files and calls
+`dispatchRequest()` in `api/middleware/routes.php`. Follow the HTTP method
+and route to the function that handles the request.
+
+- **Save an order.** In `controllers/orders.php`, `saveOrder()` validates the
+  submitted fields, items and shipments. In `models/orders.php`, `persistOrder()`
+  checks the category under a database lock and saves all three tables in one
+  transaction. A failed shipment insert rolls back the entire edit.
+- **Open order history.** `fetchOrders()` calls `attachTracking()` in
+  `models/tracking.php` when tracking is enabled. It reads saved scans from
+  MySQL. The carrier and tracking number identify the package because editing
+  an order can replace shipment IDs.
+- **Start tracking.** `controllers/tracking.php` calls `reservePackage()` in
+  `models/tracking-budget.php`. The transaction commits before
+  `models/tracking-registration.php` contacts EasyPost through
+  `models/easypost.php`. An unconfirmed registration retains its reservation.
+  A retry checks for an existing tracker first.
+- **Receive an update.** `controllers/easypost-webhook.php` checks the signature
+  against the original request body. Registration, webhooks and manual activity
+  refreshes share `storeScan()` in `models/tracking-scans.php` so older events
+  cannot overwrite a newer shipment status.
 
 The screenshot in docs/dashboard-example.png uses fictional test data.

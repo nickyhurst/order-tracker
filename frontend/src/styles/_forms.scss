@@ -1,0 +1,61 @@
+.form-panel {
+  padding: 23px;
+  display: grid;
+  gap: 17px;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+.field > label {
+  font-size: 13px;
+}
+.field--wide {
+  grid-column: 1/-1;
+}
+.item-line {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 3fr) minmax(75px, 1fr) minmax(120px, 1fr)
+    auto;
+  gap: 12px;
+  align-items: end;
+}
+.shipment {
+  border: 1px solid var(--border);
+  padding: 15px;
+  border-radius: 9px;
+  display: grid;
+  gap: 16px;
+}
+.form-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 15px 0;
+}
+.back {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 19px;
+  color: var(--muted);
+}
+.back svg {
+  width: 16px;
+}
