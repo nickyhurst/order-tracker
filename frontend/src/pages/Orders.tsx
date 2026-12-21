@@ -7,7 +7,12 @@ import OrderTable from "../components/orders/OrderTable";
 import OrderFilters from "../components/orders/OrderFilters";
 import OrderStatistics from "../components/orders/OrderStatistics";
 import TrackingBudget from "../components/orders/TrackingBudget";
-import { emptyFilters, visibleOrders, type OrderSort } from "../utils/orderList";
+import {
+  emptyFilters,
+  orderMonths,
+  visibleOrders,
+  type OrderSort,
+} from "../utils/orderList";
 import type { Category, Order } from "../types";
 import { trackedOrder } from "../utils/tracking";
 import { exportCsv } from "../utils/csv";
@@ -52,6 +57,7 @@ export default function Orders({
     onTrackingChanged,
   );
   const { usage } = controls;
+  const months = useMemo(() => orderMonths(base), [base]);
   const visible = useMemo(
     () => visibleOrders(base, filters, sort),
     [base, filters, sort],
@@ -97,6 +103,7 @@ export default function Orders({
           </button>
         </div>
         <OrderFilters
+          months={months}
           categories={categories}
           filters={filters}
           onChange={setFilters}

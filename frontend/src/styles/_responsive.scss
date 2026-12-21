@@ -126,12 +126,15 @@
   .toolbar > select {
     width: 100%;
   }
-  .toolbar > select:last-child {
+  .toolbar > .category-filter {
     grid-column: span 2;
+  }
+  .toolbar > .month-filter {
+    grid-column: 1 / -1;
   }
   @media (max-width: 374px) {
     .toolbar > select,
-    .toolbar > select:last-child {
+    .toolbar > .category-filter {
       grid-column: 1 / -1;
     }
   }

@@ -8,6 +8,7 @@ import {
 } from "../../utils/orderList";
 
 export default function OrderFilters({
+  months,
   categories,
   showCards,
   filters,
@@ -15,6 +16,7 @@ export default function OrderFilters({
   sort,
   onSort,
 }: {
+  months: { value: string; label: string }[];
   categories: Category[];
   showCards: boolean;
   filters: Filters;
@@ -58,6 +60,7 @@ export default function OrderFilters({
           ))}
         </select>
         <select
+          className="category-filter"
           aria-label="Filter category"
           value={category}
           onChange={(e) => onChange({ ...filters, category: e.target.value })}
@@ -66,6 +69,19 @@ export default function OrderFilters({
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
+            </option>
+          ))}
+        </select>
+        <select
+          className="month-filter"
+          aria-label="Filter order month"
+          value={filters.month}
+          onChange={(e) => onChange({ ...filters, month: e.target.value })}
+        >
+          <option value="">All months</option>
+          {months.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
             </option>
           ))}
         </select>

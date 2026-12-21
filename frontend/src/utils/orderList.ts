@@ -13,8 +13,20 @@ export const columns = [
 ] as const;
 export type OrderSort = { key: (typeof columns)[number][0]; asc: boolean };
 
-export const emptyFilters = { query: "", status: "", category: "" };
+export const emptyFilters = { query: "", status: "", category: "", month: "" };
 export type Filters = typeof emptyFilters;
+
+export function orderMonths(orders: readonly Order[]) {
+  const months = new Set(orders.map((order) => order.order_date.slice(0, 7)));
+  const formatter = new Intl.DateTimeFormat(undefined, {
+    month: "long",
+    year: "numeric",
+  });
+  return [...months].sort().reverse().map((value) => ({
+    value,
+    label: formatter.format(new Date(value + "-01T00:00:00")),
+  }));
+}
 
 function matchesStatus(order: Order, filter: string): boolean {
   if (filter === "waiting") return isWaiting(order.status);
@@ -37,12 +49,13 @@ function sortValue(order: Order, key: OrderSort["key"]): string | number {
 
 export function visibleOrders(
   orders: readonly Order[],
-  { query, status, category }: Filters,
+  { query, status, category, month }: Filters,
   sort: OrderSort,
 ): Order[] {
   const search = query.toLowerCase();
   return orders
     .filter((order) => {
+      if (month && !order.order_date.startsWith(month + "-")) return false;
       if (!matchesStatus(order, status)) return false;
       if (category && order.purchase_type_id !== Number(category)) return false;
       if (!search) return true;

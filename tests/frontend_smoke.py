@@ -68,6 +68,7 @@ try:
         page.get_by_role("heading",name="Orders",exact=True).wait_for()
         page.get_by_role("link",name="New order").click()
         page.get_by_label("Retailer *").fill("Record Shop")
+        page.get_by_label("Order date *").fill("2026-01-01")
         page.get_by_label("Item 1 *").fill("Thrash LP")
         page.get_by_role("button",name="Add item").click()
         page.get_by_label("Item 2 *").fill("Second LP")
@@ -96,12 +97,34 @@ try:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             toggle.click()
             items.first.wait_for(state="detached")
+        orders.append({**orders[0], "id": 2, "retailer": "Older Shop",
+                       "order_date": "2025-01-31", "status": "Delivered"})
+        page.reload()
+        month = page.get_by_label("Filter order month")
+        page.get_by_role("link", name="Older Shop").wait_for()
+        assert month.input_value() == ""
+        assert month.locator("option").evaluate_all("opts => opts.map(o => o.value)") == [
+            "", "2026-01", "2025-01"
+        ]
+        month.select_option("2025-01")
+        assert page.get_by_role("link", name="Record Shop").count() == 0
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.set_viewport_size({"width": 1440, "height": 950})
+        month.select_option("2026-01")
+        assert page.get_by_role("link", name="Older Shop").count() == 0
+        page.get_by_label("Search orders").fill("Second LP")
+        page.get_by_label("Filter category").select_option("1")
         page.get_by_role("button",name="In transit").click()
         assert page.get_by_role("link",name="Record Shop").count()==1
+        with page.expect_download() as filtered:
+            page.get_by_role("button",name="Export CSV").click()
+        csv = filtered.value.path().read_text(encoding="utf-8-sig")
+        assert "Record Shop" in csv and "Older Shop" not in csv
         page.get_by_label("Search orders").fill("missing")
         page.get_by_text("No matching orders").wait_for()
         page.get_by_role("button",name="Clear").click()
+        assert month.input_value() == ""
+        page.get_by_role("link", name="Older Shop").wait_for()
         page.get_by_role("link",name="Record Shop").wait_for()
         with page.expect_download() as download:
             page.get_by_role("button",name="Export CSV").click()
@@ -110,6 +133,8 @@ try:
         page.get_by_role("link",name="Record Shop").click()
         page.get_by_role("button",name="Archive",exact=True).click()
         page.get_by_role("heading",name="Archived orders").wait_for()
+        month.select_option("2026-01")
+        assert month.locator("option").count() == 2
         page.get_by_role("link",name="Record Shop").click()
         page.get_by_role("button",name="Restore").click()
         page.get_by_role("link",name="Record Shop").wait_for()
