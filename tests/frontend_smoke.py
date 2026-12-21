@@ -71,12 +71,32 @@ try:
         page.get_by_label("Item 1 *").fill("Thrash LP")
         page.get_by_role("button",name="Add item").click()
         page.get_by_label("Item 2 *").fill("Second LP")
+        page.get_by_label("Quantity *").first.fill("2")
+        page.get_by_label("Unit price (USD)").first.fill("12.50")
         page.get_by_role("button",name="Add shipment").click()
         page.get_by_label("Carrier",exact=True).fill("UPS")
         page.get_by_label("Tracking number *").fill("EXAMPLE123")
         page.get_by_label("Status",exact=True).select_option("Shipped")
         page.get_by_role("button",name="Save order").click()
         page.get_by_role("link",name="Record Shop").wait_for()
+        for width in (1440, 320, 390):
+            page.set_viewport_size({"width": width, "height": 950})
+            view = page.locator("table" if width == 1440 else ".order-card")
+            toggle = view.get_by_role("button", name="3 items for Record Shop")
+            toggle.wait_for()
+            assert toggle.get_attribute("aria-expanded") == "false"
+            toggle.press("Enter")
+            items = view.locator(".history-items li")
+            items.last.wait_for()
+            assert items.count() == 2
+            assert "Thrash LP" in items.first.inner_text()
+            assert "Qty 2 · $12.50 each" in items.first.inner_text()
+            assert "Second LP" in items.last.inner_text()
+            assert items.last.locator(".item-quantity").inner_text() == "Qty 1"
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            toggle.click()
+            items.first.wait_for(state="detached")
+        page.set_viewport_size({"width": 1440, "height": 950})
         page.get_by_role("button",name="In transit").click()
         assert page.get_by_role("link",name="Record Shop").count()==1
         page.get_by_label("Search orders").fill("missing")

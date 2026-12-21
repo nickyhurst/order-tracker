@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ItemCount, ItemList } from "./HistoryItems";
 import { Link } from "react-router-dom";
 import type { TrackingControls } from "../../hooks/useTracking";
 import { ShipmentActivity } from "../tracking/ShipmentActivity";
@@ -18,7 +20,7 @@ export default function OrderCard({
   controls: TrackingControls;
 }) {
   const url = "/orders/" + order.id;
-  const count = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const [expanded, setExpanded] = useState(false);
   return (
     <article className="order-card">
       <header>
@@ -36,10 +38,17 @@ export default function OrderCard({
         <span>{order.items[0]?.name}</span>
         <strong className="money">{formatMoney(order.total, currency)}</strong>
       </div>
-      <small>
-        {count} {count === 1 ? "item" : "items"} · Ordered{" "}
-        {formatDate(order.order_date)}
-      </small>
+      <div className="item-meta">
+        <ItemCount
+          order={order}
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
+        />
+        <small>Ordered {formatDate(order.order_date)}</small>
+      </div>
+      {expanded && order.items.length > 1 && (
+        <ItemList order={order} currency={currency} />
+      )}
       {order.actual_delivery ? (
         <p>Delivered {formatDate(order.actual_delivery)}</p>
       ) : order.estimated_delivery && !done(order.status) ? (

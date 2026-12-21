@@ -92,3 +92,64 @@ tbody tr:hover {
   font-size: 12px;
   gap: 15px;
 }
+.item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+}
+.item-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 6px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+  &::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-right: 2px solid;
+    border-bottom: 2px solid;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  &[aria-expanded="true"]::after {
+    transform: translateY(2px) rotate(225deg);
+  }
+}
+.order-card .item-toggle {
+  min-height: 44px;
+}
+.item-details td {
+  background: var(--soft);
+  padding-block: 4px;
+}
+.history-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+    padding: 10px 0;
+  }
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+  li > :first-child {
+    flex: 1 1 14rem;
+  }
+  .item-quantity {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
