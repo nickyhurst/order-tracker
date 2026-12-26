@@ -64,7 +64,7 @@ export default function Orders({
   );
   return (
     <>
-      <div className="page-head">
+      <div className="page-head orders-heading">
         <div>
           <h1>{archive ? "Archived orders" : "Orders"}</h1>
           <p>
@@ -73,6 +73,7 @@ export default function Orders({
               : "Keep your purchases and deliveries in one place."}
           </p>
         </div>
+        {!archive && usage?.enabled && <TrackingBudget usage={usage} />}
         <Link className="button primary" to="/orders/new">
           <Icon name="plus" /> New order
         </Link>
@@ -84,7 +85,6 @@ export default function Orders({
           onSelect={(value) => setFilters({ ...filters, status: value })}
         />
       )}
-      {!archive && usage?.enabled && <TrackingBudget usage={usage} />}
       <ErrorMessage message={controls.trackingError} />
       <section className="panel">
         <div className="panel-head">
